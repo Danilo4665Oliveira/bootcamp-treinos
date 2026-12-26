@@ -1,6 +1,6 @@
 import z from "zod";
 
-import { WeekDay } from "../generated/prisma/enums.js";
+import { RunType, WeekDay } from "../generated/prisma/enums.js";
 
 export const ErrorSchema = z.object({
   error: z.string(),
@@ -187,3 +187,85 @@ export const WorkoutPlanSchema = z.object({
     })
   ),
 });
+
+export const RunCycleConfigSchema = z.object({
+  cycles: z.int32().min(1),
+  runSeconds: z.int32().min(0),
+  walkSeconds: z.int32().min(0),
+  warmupSeconds: z.int32().min(0),
+  cooldownSeconds: z.int32().min(0),
+});
+
+const zoneTimeMs = z.number().min(0);
+
+export const RunHeartRateSchema = z.object({
+  avgBpm: z.int32().min(0),
+  maxBpm: z.int32().min(0),
+  timeInZoneMs: z.object({
+    0: zoneTimeMs,
+    1: zoneTimeMs,
+    2: zoneTimeMs,
+    3: zoneTimeMs,
+    4: zoneTimeMs,
+    5: zoneTimeMs,
+  }),
+});
+
+export const RunRouteSchema = z.array(
+  z.array(z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]))
+);
+
+export const RunGpsSchema = z.object({
+  distanceKm: z.number().min(0),
+  avgPaceSecPerKm: z.number().min(0).nullable(),
+  route: RunRouteSchema.optional(),
+});
+
+const RunSessionBaseSchema = z.object({
+  type: z.enum(RunType),
+  startedAt: z.iso.datetime({ offset: true }),
+  endedAt: z.iso.datetime({ offset: true }),
+  totalElapsedMs: z.int32().min(0),
+  completed: z.boolean(),
+  distanceKm: z.number().min(0).optional(),
+  cycleConfig: RunCycleConfigSchema.optional(),
+  completedCycles: z.int32().min(0).optional(),
+  heartRate: RunHeartRateSchema.optional(),
+  gps: RunGpsSchema.optional(),
+});
+
+export const CreateRunSessionBodySchema = RunSessionBaseSchema.refine(
+  (run) => Date.parse(run.endedAt) >= Date.parse(run.startedAt),
+  { message: "endedAt must be after startedAt", path: ["endedAt"] }
+);
+
+export const RunSessionSchema = RunSessionBaseSchema.extend({
+  id: z.uuid(),
+});
+
+export const ListRunSessionsSchema = z.array(RunSessionSchema);
+
+const HeartRateProfileBaseSchema = z.object({
+  age: z.int().min(10).max(100).nullable(),
+  maxHr: z.int().min(100).max(240).nullable(),
+  restingHr: z.int().min(30).max(120).nullable(),
+});
+
+export const HeartRateProfileSchema = HeartRateProfileBaseSchema;
+
+export const UpsertHeartRateProfileBodySchema =
+  HeartRateProfileBaseSchema.refine(
+    (profile) => {
+      const maxHr =
+        profile.maxHr ?? (profile.age !== null ? 220 - profile.age : null);
+      return (
+        profile.restingHr === null ||
+        maxHr === null ||
+        profile.restingHr < maxHr
+      );
+    },
+    {
+      message: "restingHr must be lower than maxHr (or 220 - age)",
+      path: ["restingHr"],
+    }
+  );
