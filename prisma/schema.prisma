@@ -14,20 +14,22 @@ datasource db {
 }
 
 model User {
-  id                  String        @id
+  id                  String            @id
   workoutPlans        WorkoutPlan[]
   name                String
   email               String
-  emailVerified       Boolean       @default(false)
+  emailVerified       Boolean           @default(false)
   image               String?
-  createdAt           DateTime      @default(now())
-  updatedAt           DateTime      @updatedAt
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
   sessions            Session[]
   accounts            Account[]
   weightInGrams       Int?
   heightInCentimeters Int?
   age                 Int?
   bodyFatPercentage   Int? // 100 representa 100% 
+  runSessions         RunSession[]
+  heartRateProfile    HeartRateProfile?
 
   @@unique([email])
   @@map("user")
@@ -90,6 +92,46 @@ model WorkoutSession {
   completedAt  DateTime?  @db.Timestamptz()
   createdAt    DateTime   @default(now()) @db.Timestamptz()
   updatedAt    DateTime   @updatedAt @db.Timestamptz()
+}
+
+enum RunType {
+  distance
+  cycles
+}
+
+model RunSession {
+  id                 String   @id @default(uuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type               RunType
+  startedAt          DateTime @db.Timestamptz()
+  endedAt            DateTime @db.Timestamptz()
+  totalElapsedMs     Int
+  completed          Boolean
+  distanceKm         Float? // meta da corrida por distância
+  cycleConfig        Json? // { cycles, runSeconds, walkSeconds, warmupSeconds, cooldownSeconds }
+  completedCycles    Int?
+  avgBpm             Int?
+  maxBpm             Int?
+  hrTimeInZoneMs     Json? // { "0": ms, "1": ms, ..., "5": ms } (zona 0 = abaixo da Z1)
+  gpsDistanceKm      Float?
+  gpsAvgPaceSecPerKm Float?
+  gpsRoute           Json? // segmentos de pares [lat, lng], quebrados nas pausas
+  createdAt          DateTime @default(now()) @db.Timestamptz()
+  updatedAt          DateTime @updatedAt @db.Timestamptz()
+
+  @@index([userId, startedAt])
+}
+
+model HeartRateProfile {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  age       Int?
+  maxHr     Int?
+  restingHr Int?
+  createdAt DateTime @default(now()) @db.Timestamptz()
+  updatedAt DateTime @updatedAt @db.Timestamptz()
 }
 
 model Session {
