@@ -12,6 +12,13 @@ pnpm exec prisma migrate dev  # aplica as migrations e gera o client em src/gene
 pnpm dev                      # http://localhost:8080 (PORT do .env; padrão 8081)
 ```
 
+Banco já existente (criado antes das migrations, por exemplo com `prisma db push`): marque a migration inicial como aplicada antes do `migrate dev`, senão o Prisma acusa drift e pede para resetar o banco:
+
+```bash
+pnpm exec prisma migrate resolve --applied 20261226144930_init
+pnpm exec prisma migrate dev
+```
+
 Documentação: Scalar em `/docs`, OpenAPI em `/swagger.json`.
 
 Use `PORT=8080` ao rodar junto com o app Expo (o Metro usa a 8081).
